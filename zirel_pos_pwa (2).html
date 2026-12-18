@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Zirel 洗衣店 POS 收衣出衣管理系統</title>
+
+    <!-- PWA / 平板獨立 APP 設定 -->
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Zirel 洗衣 POS">
+    <meta name="application-name" content="Zirel 洗衣 POS">
+    <link rel="manifest" id="pwa-manifest-link">
+    <link rel="apple-touch-icon" id="pwa-apple-icon">
+
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- 引入 Google Fonts (Noto Sans TC 與 Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        /* 手機與平板安全區域適配 */
+        body {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            background-color: #f4f7fb;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        /* 平板橫向模式加大觸控與空間利用率 */
+        @media (min-width: 768px) and (orientation: landscape) {
+            #orders-list {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.875rem;
+                align-items: start;
+            }
+            #orders-list > .space-y-3 {
+                margin-top: 0;
+            }
+        }
+        /* 標籤切換動畫 */
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="shirt" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 id="headerBrandTitle" class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Zirel 洗衣 POS</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">專業收衣・出衣・帳務管理系統</p>
+                </div>
+            </div>
+            
+            <!-- 電腦/平板版快捷切換與店名設定 -->
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <button type="button" id="installAppBtn" onclick="triggerInstallApp()" class="hidden items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition active:scale-95">
+                    <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                    <span>安裝平板 APP</span>
+                </button>
+                <button onclick="openSettingsModal()" class="p-2 text-slate-500 hover:text-brand-600 hover:bg-brand-50 rounded-xl transition flex items-center gap-1.5 text-sm font-medium" title="設定店名">
+                    <i data-lucide="store" class="w-5 h-5"></i>
+                    <span id="headerStoreName" class="hidden md:inline">Zirel 精緻洗衣坊</span>
+                </button>
+                <div class="hidden md:flex bg-slate-100 p-1 rounded-xl">
+                    <button onclick="switchTab('orders')" id="desktop-nav-orders" class="px-4 py-1.5 rounded-lg text-sm font-medium transition bg-white text-brand-600 shadow-sm">工單管理</button>
+                    <button onclick="switchTab('create')" id="desktop-nav-create" class="px-4 py-1.5 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900">收衣開單</button>
+                    <button onclick="switchTab('finance')" id="desktop-nav-finance" class="px-4 py-1.5 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900">月份收支</button>
+                    <button onclick="switchTab('stats')" id="desktop-nav-stats" class="px-4 py-1.5 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900">資料設定</button>
+                </div>
+                <button onclick="switchTab('create')" class="md:hidden bg-brand-600 text-white px-3 py-1.5 rounded-xl text-sm font-medium flex items-center gap-1 shadow-sm active:scale-95 transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i> 開單
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區域 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 md:pb-8">
+
+        <!-- 頂部數據儀表板 (僅在工單列表與統計頁顯示) -->
+        <section id="dashboard-stats" class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6 fade-in">
+            <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-1">
+                    <span class="text-xs sm:text-sm font-medium">今日收單數</span>
+                    <i data-lucide="clipboard-list" class="w-4 h-4 text-brand-500"></i>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="stat-today-orders" class="text-2xl font-bold text-slate-900">0</span>
+                    <span class="text-xs text-slate-400">筆</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-1">
+                    <span class="text-xs sm:text-sm font-medium">待取衣件數</span>
+                    <i data-lucide="package-check" class="w-4 h-4 text-emerald-500"></i>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="stat-ready-items" class="text-2xl font-bold text-emerald-600">0</span>
+                    <span class="text-xs text-slate-400">件</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-1">
+                    <span class="text-xs sm:text-sm font-medium">今日實收金額</span>
+                    <i data-lucide="wallet" class="w-4 h-4 text-blue-500"></i>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span class="text-xs text-slate-500 font-medium">$</span>
+                    <span id="stat-today-revenue" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-1">
+                    <span class="text-xs sm:text-sm font-medium">總待收尾款</span>
+                    <i data-lucide="alert-circle" class="w-4 h-4 text-rose-500"></i>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span class="text-xs text-rose-500 font-medium">$</span>
+                    <span id="stat-unpaid-total" class="text-xl sm:text-2xl font-bold text-rose-600">0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 1：工單管理列表 ==================== -->
+        <section id="view-orders" class="fade-in">
+            <!-- 搜尋與狀態篩選列 -->
+            <div class="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-sm mb-5 space-y-3">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="searchInput" oninput="renderOrders()" placeholder="搜尋姓名、電話、單號、吊牌號..." class="w-full pl-11 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+                    </div>
+                    <button onclick="switchTab('create')" class="hidden sm:flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl font-medium text-sm shadow-sm transition active:scale-95">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i> 新增收衣單
+                    </button>
+                </div>
+
+                <!-- 狀態篩選標籤（已移除「清洗中」） -->
+                <!-- 狀態篩選標籤（已移除「新訂單」與「清洗中」） -->
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <button type="button" data-filter="all" onclick="setFilter('all')" class="filter-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium bg-brand-600 text-white shadow-sm transition">全部</button>
+                    <button type="button" data-filter="ready" onclick="setFilter('ready')" class="filter-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition">待取衣</button>
+                    <button type="button" data-filter="completed" onclick="setFilter('completed')" class="filter-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition">已取衣</button>
+                    <button type="button" data-filter="unpaid" onclick="setFilter('unpaid')" class="filter-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium bg-rose-50 text-rose-600 hover:bg-rose-100 transition border border-rose-200">未付款/訂金</button>
+                </div>
+            </div>
+
+            <!-- 工單卡片列表 -->
+            <div id="orders-list" class="space-y-3">
+                <!-- 由 JavaScript 動態渲染 -->
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 2：收衣開單 ==================== -->
+        <section id="view-create" class="hidden fade-in max-w-3xl mx-auto">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <h2 id="form-title" class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="file-plus-2" class="w-5 h-5 text-brand-600"></i> 快速收衣開單
+                    </h2>
+                    <button type="button" onclick="resetForm()" class="text-xs font-medium text-slate-500 hover:text-brand-600 transition">清空重填</button>
+                </div>
+
+                <form id="orderForm" onsubmit="handleOrderSubmit(event)" class="p-5 space-y-5">
+                    <input type="hidden" id="editOrderId" value="">
+
+                    <!-- 單號、吊牌與預定取衣日 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">工單編號</label>
+                            <input type="text" id="orderNo" readonly class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">吊牌編號</label>
+                            <input type="text" id="tagNo" placeholder="例：A-01" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">預定取衣日期</label>
+                            <input type="date" id="pickupDate" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- 顧客資訊 (非必填) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">顧客姓名 <span class="text-slate-400 font-normal">(非必填，留白為散客)</span></label>
+                            <input type="text" id="customerName" placeholder="散客" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">聯絡電話 <span class="text-slate-400 font-normal">(非必填)</span></label>
+                            <input type="tel" id="customerPhone" placeholder="例：0912-345-678" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- 快速加入洗滌項目 -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-sm font-bold text-slate-800">快速加入洗滌項目</label>
+                            <button type="button" onclick="openManageItemsModal()" class="text-xs font-medium text-brand-600 hover:bg-brand-50 px-2.5 py-1 rounded-lg flex items-center gap-1 transition">
+                                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> 管理項目
+                            </button>
+                        </div>
+                        <div id="quick-items-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                            <!-- 由 JavaScript 動態渲染 -->
+                        </div>
+                    </div>
+
+                    <!-- 自訂項目 -->
+                    <div class="flex flex-col sm:flex-row gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        <input type="text" id="customItemName" placeholder="其他項目名稱 (例：窗簾)" class="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <div class="flex gap-2">
+                            <input type="number" id="customItemPrice" placeholder="單價" min="0" class="w-28 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <button type="button" onclick="addCustomItem()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-medium transition active:scale-95 whitespace-nowrap">加入</button>
+                        </div>
+                    </div>
+
+                    <!-- 已選項目清單 -->
+                    <div class="border border-slate-200 rounded-2xl overflow-hidden">
+                        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-semibold text-slate-600">
+                            <span>已選衣物明細</span>
+                            <span id="selected-items-count">共 0 件</span>
+                        </div>
+                        <div id="selected-items-list" class="divide-y divide-slate-100 max-h-60 overflow-y-auto">
+                            <p class="text-center text-sm text-slate-400 py-4">請點擊上方項目加入清單</p>
+                        </div>
+                        <div class="px-4 py-3 bg-brand-50/60 border-t border-slate-200 flex items-center justify-between">
+                            <span class="text-sm font-bold text-slate-700">應收總金額</span>
+                            <span class="text-2xl font-bold text-brand-700">$<span id="formTotalAmount">0</span></span>
+                        </div>
+                    </div>
+
+                    <!-- 付款狀態 -->
+                    <div class="space-y-3">
+                        <label class="block text-sm font-bold text-slate-800">付款狀態</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="paymentStatus" value="unpaid" checked onchange="toggleDepositInput()" class="peer sr-only">
+                                <div class="text-center py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-600 peer-checked:bg-rose-50 peer-checked:border-rose-400 peer-checked:text-rose-700 transition">取衣付款</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="paymentStatus" value="deposit" onchange="toggleDepositInput()" class="peer sr-only">
+                                <div class="text-center py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-600 peer-checked:bg-amber-50 peer-checked:border-amber-400 peer-checked:text-amber-700 transition">先付訂金</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="paymentStatus" value="paid" onchange="toggleDepositInput()" class="peer sr-only">
+                                <div class="text-center py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-600 peer-checked:bg-emerald-50 peer-checked:border-emerald-400 peer-checked:text-emerald-700 transition">已全額付清</div>
+                            </label>
+                        </div>
+                        <div id="depositInputWrapper" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-medium text-amber-900">已付訂金 $</span>
+                                <input type="number" id="depositAmount" min="0" oninput="updateRemainingDisplay()" placeholder="0" class="w-28 px-3 py-1.5 bg-white border border-amber-300 rounded-lg text-sm font-bold text-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            </div>
+                            <div class="text-sm font-bold text-rose-600">待收尾款：$<span id="formRemainingAmount">0</span></div>
+                        </div>
+                    </div>
+
+                    <!-- 備註 -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold text-slate-800">衣物備註</label>
+                        <input type="text" id="orderNote" placeholder="例：領口加強、急件、吊掛..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="appendNote('急件')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-medium transition">+ 急件</button>
+                            <button type="button" onclick="appendNote('領口加強')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-medium transition">+ 領口加強</button>
+                            <button type="button" onclick="appendNote('吊掛')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-medium transition">+ 吊掛</button>
+                            <button type="button" onclick="appendNote('摺疊')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-medium transition">+ 摺疊</button>
+                        </div>
+                    </div>
+
+                    <!-- 送出按鈕 -->
+                    <div class="pt-2 flex gap-3">
+                        <button type="button" onclick="switchTab('orders')" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-bold transition">取消</button>
+                        <button type="submit" id="submitBtn" class="flex-1 py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-bold shadow-sm transition active:scale-95 flex items-center justify-center gap-2">
+                            <i data-lucide="check-circle" class="w-5 h-5"></i> 確認開單並儲存
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 3：月份收支查詢 ==================== -->
+        <section id="view-finance" class="hidden fade-in space-y-5">
+            <!-- 月份選擇器與匯出 -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div class="flex items-center gap-2 text-slate-800 font-bold text-base mr-1">
+                        <i data-lucide="calendar-range" class="w-5 h-5 text-brand-600"></i>
+                        <span>查詢月份</span>
+                    </div>
+                    <input type="month" id="financeMonthInput" onchange="renderFinanceView()" class="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="shiftFinanceMonth(-1)" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium transition active:scale-95">上個月</button>
+                        <button type="button" onclick="resetFinanceMonth()" class="px-3 py-2 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 rounded-xl text-xs font-bold transition active:scale-95">本月</button>
+                        <button type="button" onclick="shiftFinanceMonth(1)" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium transition active:scale-95">下個月</button>
+                    </div>
+                </div>
+                <button type="button" onclick="exportMonthlyFinanceCSV()" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm transition active:scale-95 whitespace-nowrap">
+                    <i data-lucide="download" class="w-4 h-4"></i> 匯出該月收支 CSV
+                </button>
+            </div>
+
+            <!-- 該月收支總覽卡片 -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                        <span class="text-xs sm:text-sm font-medium">該月實收總收入</span>
+                        <i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i>
+                    </div>
+                    <div class="text-2xl font-bold text-emerald-600">$<span id="fin-total-income">0</span></div>
+                    <div class="text-xs text-slate-400 mt-1">應收總額：$<span id="fin-expected-income">0</span></div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                        <span class="text-xs sm:text-sm font-medium">該月總支出</span>
+                        <i data-lucide="trending-down" class="w-4 h-4 text-rose-500"></i>
+                    </div>
+                    <div class="text-2xl font-bold text-rose-600">$<span id="fin-total-expense">0</span></div>
+                    <div class="text-xs text-slate-400 mt-1">共 <span id="fin-expense-count">0</span> 筆支出</div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                        <span class="text-xs sm:text-sm font-medium">該月淨利（結餘）</span>
+                        <i data-lucide="scale" class="w-4 h-4 text-brand-500"></i>
+                    </div>
+                    <div id="fin-net-profit-wrap" class="text-2xl font-bold text-brand-600">$<span id="fin-net-profit">0</span></div>
+                    <div class="text-xs text-slate-400 mt-1">實收金額 − 總支出</div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                        <span class="text-xs sm:text-sm font-medium">訂單數 / 待收款</span>
+                        <i data-lucide="receipt" class="w-4 h-4 text-amber-500"></i>
+                    </div>
+                    <div class="text-2xl font-bold text-slate-900"><span id="fin-order-count">0</span> <span class="text-sm font-normal text-slate-400">筆</span></div>
+                    <div class="text-xs text-amber-700 mt-1">待收 <span id="fin-unpaid-count">0</span> 筆 / $<span id="fin-unpaid-amount">0</span></div>
+                </div>
+            </div>
+
+            <!-- 支出記錄與分類小計 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- 新增支出表單 -->
+                <div class="lg:col-span-5 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="text-base font-bold text-slate-900 mb-3 flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-5 h-5 text-rose-500"></i> 新增日常支出
+                    </h3>
+                    <form id="expenseForm" onsubmit="handleExpenseSubmit(event)" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">支出日期</label>
+                                <input type="date" id="expenseDate" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">支出分類</label>
+                                <select id="expenseCategory" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                                    <option value="水電瓦斯">水電瓦斯</option>
+                                    <option value="洗劑耗材">洗劑耗材</option>
+                                    <option value="房租">房租</option>
+                                    <option value="設備維修">設備維修</option>
+                                    <option value="薪資">薪資</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">項目說明</label>
+                            <input type="text" id="expenseNote" placeholder="例：補充洗衣精、包裝袋、電費..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">金額 ($)</label>
+                            <input type="number" id="expenseAmount" required min="1" placeholder="輸入支出金額" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-rose-600 focus:bg-white focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-bold transition active:scale-95 flex items-center justify-center gap-1.5">
+                            <i data-lucide="save" class="w-4 h-4"></i> 記錄支出
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 支出分類小計條狀圖 -->
+                <div class="lg:col-span-7 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+                    <h3 class="text-base font-bold text-slate-900 mb-3 flex items-center gap-2">
+                        <i data-lucide="bar-chart-3" class="w-5 h-5 text-brand-600"></i> 該月支出分類小計
+                    </h3>
+                    <div id="fin-category-breakdown" class="space-y-3 flex-1 flex flex-col justify-center">
+                        <!-- 由 JavaScript 動態渲染 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 該月支出明細列表 -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="wallet" class="w-4 h-4 text-rose-500"></i> 支出明細（該月）
+                    </h3>
+                    <span class="text-xs font-semibold text-rose-600" id="fin-expense-list-badge">共 0 筆</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50/70 text-slate-500 text-xs uppercase border-b border-slate-100">
+                            <tr>
+                                <th class="px-4 py-2.5">日期</th>
+                                <th class="px-4 py-2.5">分類</th>
+                                <th class="px-4 py-2.5">說明</th>
+                                <th class="px-4 py-2.5 text-right">金額</th>
+                                <th class="px-4 py-2.5 text-center w-16">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fin-expense-tbody" class="divide-y divide-slate-100">
+                            <!-- 由 JavaScript 動態渲染 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 該月收入明細（訂單） -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-500"></i> 收入明細（該月洗衣訂單）
+                    </h3>
+                    <span class="text-xs font-semibold text-emerald-600" id="fin-income-list-badge">共 0 筆</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50/70 text-slate-500 text-xs uppercase border-b border-slate-100">
+                            <tr>
+                                <th class="px-4 py-2.5">單號</th>
+                                <th class="px-4 py-2.5">日期</th>
+                                <th class="px-4 py-2.5">顧客</th>
+                                <th class="px-4 py-2.5 text-right">應收 / 實收</th>
+                                <th class="px-4 py-2.5">付款狀態</th>
+                                <th class="px-4 py-2.5">衣物狀態</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fin-income-tbody" class="divide-y divide-slate-100">
+                            <!-- 由 JavaScript 動態渲染 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 4：報表與資料管理 ==================== -->
+        <section id="view-stats" class="hidden fade-in max-w-3xl mx-auto space-y-5">
+            <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <h2 class="text-lg font-bold text-slate-900 mb-1 flex items-center gap-2">
+                    <i data-lucide="database" class="w-5 h-5 text-brand-600"></i> 帳務報表與資料管理
+                </h2>
+                <p class="text-sm text-slate-500 mb-5">所有資料皆自動儲存在此裝置的瀏覽器中，重新整理網頁不會遺失。</p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <button onclick="exportToCSV()" class="flex items-center gap-3 p-4 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-2xl text-left transition active:scale-95">
+                        <div class="bg-emerald-500 text-white p-2.5 rounded-xl">
+                            <i data-lucide="download" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-emerald-900">匯出 CSV 帳務報表</div>
+                            <div class="text-xs text-emerald-700 mt-0.5">可用 Excel 開啟對帳 (含 UTF-8 BOM)</div>
+                        </div>
+                    </button>
+
+                    <button onclick="confirmClearData()" class="flex items-center gap-3 p-4 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl text-left transition active:scale-95">
+                        <div class="bg-rose-500 text-white p-2.5 rounded-xl">
+                            <i data-lucide="trash-2" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-rose-900">清空所有資料</div>
+                            <div class="text-xs text-rose-700 mt-0.5">清除所有工單並重置為空白</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="mt-4 pt-4 border-t border-slate-100 flex justify-between items-center">
+                    <span class="text-xs text-slate-500">想重新體驗範例資料嗎？</span>
+                    <button onclick="loadSampleData(true)" class="text-xs font-medium text-brand-600 hover:underline">載入 3 筆範例訂單</button>
+                </div>
+            </div>
+
+            <!-- 店家資訊設定卡片 -->
+            <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <h3 class="text-base font-bold text-slate-900 mb-3 flex items-center gap-2">
+                    <i data-lucide="message-square" class="w-5 h-5 text-brand-600"></i> 取衣通知簡訊 / LINE 範本設定
+                </h3>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">洗衣店名稱</label>
+                        <input type="text" id="settingStoreName" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <button onclick="saveStoreSettings()" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2 rounded-xl text-sm font-medium transition">儲存店名設定</button>
+                </div>
+            </div>
+
+            <!-- 平板安裝與離線 APP 說明卡片 -->
+            <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="tablet" class="w-5 h-5 text-brand-600"></i> 平板獨立 APP 安裝方式
+                    </h3>
+                    <span id="pwa-status-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200">網頁模式</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-500 mb-4">將本系統加入平板主畫面後，可全螢幕獨立開啟、減少工具列干擾，並支援離線快取與本地帳務儲存。</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600">
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1">
+                        <div class="font-bold text-slate-800">iPad（Safari 瀏覽器）</div>
+                        <p>1. 點擊上方「分享」圖示（方框向上箭頭）。</p>
+                        <p>2. 向下捲動選擇「加入主畫面」。</p>
+                        <p>3. 點擊「新增」即可在平板桌面開啟 APP。</p>
+                    </div>
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1">
+                        <div class="font-bold text-slate-800">Android 平板（Chrome 瀏覽器）</div>
+                        <p>1. 點擊右上角「安裝平板 APP」或「⋮」選單。</p>
+                        <p>2. 選擇「安裝應用程式」或「加到主畫面」。</p>
+                        <p>3. 完成後即可獨立視窗運作。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 手機版底部導覽列 -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 pb-safe shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+        <div class="grid grid-cols-4 h-16">
+            <button onclick="switchTab('orders')" id="mobile-nav-orders" class="flex flex-col items-center justify-center gap-1 text-brand-600">
+                <i data-lucide="list-checks" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">工單管理</span>
+            </button>
+            <button onclick="switchTab('create')" id="mobile-nav-create" class="flex flex-col items-center justify-center gap-1 text-slate-500">
+                <div class="bg-brand-600 text-white p-2 rounded-full -mt-5 shadow-md border-4 border-white">
+                    <i data-lucide="plus" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium">收衣開單</span>
+            </button>
+            <button onclick="switchTab('finance')" id="mobile-nav-finance" class="flex flex-col items-center justify-center gap-1 text-slate-500">
+                <i data-lucide="calendar-range" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">月份收支</span>
+            </button>
+            <button onclick="switchTab('stats')" id="mobile-nav-stats" class="flex flex-col items-center justify-center gap-1 text-slate-500">
+                <i data-lucide="settings" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">資料設定</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 自訂確認對話框 Modal (取代原生 confirm/alert) -->
+    <div id="customModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl fade-in">
+            <div class="flex items-start gap-3 mb-4">
+                <div id="modalIcon" class="p-2 rounded-xl bg-amber-100 text-amber-600 shrink-0">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 id="modalTitle" class="text-lg font-bold text-slate-900">確認操作</h3>
+                    <p id="modalMessage" class="text-sm text-slate-600 mt-1"></p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-5">
+                <button id="modalCancelBtn" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">取消</button>
+                <button id="modalConfirmBtn" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-brand-600 hover:bg-brand-700 transition">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 店名設定簡易 Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl fade-in">
+            <h3 class="text-lg font-bold text-slate-900 mb-3">設定洗衣店名稱</h3>
+            <input type="text" id="quickStoreNameInput" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <div class="flex justify-end gap-2">
+                <button onclick="document.getElementById('settingsModal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100">取消</button>
+                <button onclick="saveQuickStoreName()" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-brand-600">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 管理快速洗滌項目 Modal -->
+    <div id="manageItemsModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl fade-in flex flex-col max-h-[85vh] overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="w-5 h-5 text-brand-600"></i>
+                    <h3 class="text-lg font-bold text-slate-900">管理快速洗滌項目</h3>
+                </div>
+                <button onclick="closeManageItemsModal()" class="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-lg transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto flex-1 space-y-4">
+                <!-- 新增項目區 -->
+                <div class="bg-brand-50/60 border border-brand-100 p-3.5 rounded-xl space-y-2.5">
+                    <div class="text-xs font-bold text-brand-900">新增快速洗滌項目</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <input type="text" id="newQuickName" placeholder="項目名稱 (例：羽絨衣)" class="sm:col-span-5 px-3 py-2 bg-white border border-brand-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <input type="number" id="newQuickPrice" placeholder="單價" min="0" class="sm:col-span-3 px-3 py-2 bg-white border border-brand-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <input type="text" id="newQuickUnit" placeholder="單位 (例:件)" value="件" class="sm:col-span-2 px-3 py-2 bg-white border border-brand-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <button type="button" onclick="addQuickItemDef()" class="sm:col-span-2 bg-brand-600 hover:bg-brand-700 text-white px-3 py-2 rounded-lg text-sm font-bold transition active:scale-95">新增</button>
+                    </div>
+                </div>
+
+                <!-- 現有項目清單 -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold text-slate-500">現有項目（可直接修改名稱、單價與單位）</span>
+                        <button type="button" onclick="confirmResetQuickItems()" class="text-xs text-slate-500 hover:text-brand-600 flex items-center gap-1 transition">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> 恢復預設項目
+                        </button>
+                    </div>
+                    <div id="manage-items-list" class="space-y-2">
+                        <!-- 由 JavaScript 動態渲染 -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+                <button onclick="closeManageItemsModal()" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-brand-600 hover:bg-brand-700 transition">完成</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 提示訊息 -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-full text-sm font-medium shadow-lg z-50 hidden flex items-center gap-2 transition-all duration-300">
+        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastText">已成功操作</span>
+    </div>
+
+    <!-- JavaScript 核心邏輯 -->
+    <script>
+        // 常數與狀態
+        const STORAGE_KEY = 'zirel_laundry_orders_v1';
+        const EXPENSES_KEY = 'zirel_laundry_expenses_v1';
+        const STORE_NAME_KEY = 'zirel_laundry_store_name';
+        const QUICK_ITEMS_KEY = 'zirel_laundry_quick_items_v1';
+        const EXPENSE_CATEGORIES = ['水電瓦斯', '洗劑耗材', '房租', '設備維修', '薪資', '其他'];
+        const DEFAULT_QUICK_ITEMS = [
+            { id: 'qi-1', name: '襯衫/上衣', price: 60, unit: '件' },
+            { id: 'qi-2', name: '西裝外套', price: 180, unit: '件' },
+            { id: 'qi-3', name: '大衣', price: 250, unit: '件' },
+            { id: 'qi-4', name: '褲子/裙子', price: 70, unit: '件' },
+            { id: 'qi-5', name: '床單/被套', price: 150, unit: '件' },
+            { id: 'qi-6', name: '洗鞋', price: 200, unit: '雙' },
+            { id: 'qi-7', name: '一般水洗(秤重)', price: 100, unit: '公斤' }
+        ];
+        let orders = [];
+        let expenses = [];
+        let quickItems = [];
+        let currentFilter = 'all';
+        let selectedItems = []; // 開單表單內暫存的項目
+        let storeName = localStorage.getItem(STORE_NAME_KEY) || 'Zirel 精緻洗衣坊';
+        let deferredInstallPrompt = null;
+
+        // 動態產生 APP 圖示 Data URL 與 Web App Manifest / Service Worker
+        function setupTabletPwaApp() {
+            const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192"><rect width="192" height="192" rx="42" fill="#2563eb"/><g fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M66 56l14-12h32l14 12 24 14-12 24-16-8v68H56V86l-16 8-12-24 24-14z"/><circle cx="96" cy="116" r="18"/></g></svg>`;
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+            const appleIconLink = document.getElementById('pwa-apple-icon');
+            if (appleIconLink) appleIconLink.href = iconUrl;
+
+            const manifestObj = {
+                name: storeName + ' - POS 收衣出衣系統',
+                short_name: 'Zirel POS',
+                description: '平板專用洗衣店收衣開單、待取衣管理與月份收支系統',
+                start_url: './',
+                scope: './',
+                display: 'standalone',
+                orientation: 'any',
+                background_color: '#f4f7fb',
+                theme_color: '#2563eb',
+                icons: [
+                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }
+                ]
+            };
+
+            try {
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const manifestLink = document.getElementById('pwa-manifest-link');
+                if (manifestLink) manifestLink.href = manifestUrl;
+            } catch (e) {}
+
+            // 註冊離線快取 Service Worker（若環境支援）
+            if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+                const swCode = `
+                    const CACHE_NAME = 'zirel-laundry-pwa-v1';
+                    self.addEventListener('install', event => {
+                        self.skipWaiting();
+                        event.waitUntil(
+                            caches.open(CACHE_NAME).then(cache => cache.addAll(['./']).catch(() => {}))
+                        );
+                    });
+                    self.addEventListener('activate', event => {
+                        event.waitUntil(
+                            caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+                        );
+                        self.clients.claim();
+                    });
+                    self.addEventListener('fetch', event => {
+                        if (event.request.method !== 'GET') return;
+                        event.respondWith(
+                            fetch(event.request).then(res => {
+                                const copy = res.clone();
+                                caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
+                                return res;
+                            }).catch(() => caches.match(event.request))
+                        );
+                    });
+                `;
+                try {
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
+                } catch (e) {}
+            }
+
+            updatePwaModeBadge();
+        }
+
+        function updatePwaModeBadge() {
+            const badge = document.getElementById('pwa-status-badge');
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            if (!badge) return;
+            if (isStandalone) {
+                badge.textContent = '已以獨立 APP 啟動';
+                badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+            } else {
+                badge.textContent = '網頁模式（可加入主畫面）';
+                badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200';
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const installBtn = document.getElementById('installAppBtn');
+            if (installBtn) {
+                installBtn.classList.remove('hidden');
+                installBtn.classList.add('flex');
+                lucide.createIcons();
+            }
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const installBtn = document.getElementById('installAppBtn');
+            if (installBtn) installBtn.classList.add('hidden');
+            updatePwaModeBadge();
+            showToast('Zirel 洗衣 POS 已安裝至平板桌面！');
+        });
+
+        function triggerInstallApp() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                deferredInstallPrompt.userChoice.then(choice => {
+                    if (choice.outcome === 'accepted') {
+                        showToast('正在安裝平板 APP...');
+                    }
+                    deferredInstallPrompt = null;
+                    const installBtn = document.getElementById('installAppBtn');
+                    if (installBtn) installBtn.classList.add('hidden');
+                });
+            } else {
+                switchTab('stats');
+                showToast('請至「資料設定」查看 iPad / Android 平板加入主畫面步驟');
+            }
+        }
+
+        // 初始化
+        window.onload = function() {
+            setupTabletPwaApp();
+            lucide.createIcons();
+            updateStoreNameUI();
+            loadQuickItemsFromStorage();
+            renderQuickItems();
+            loadOrdersFromStorage();
+            loadExpensesFromStorage();
+            setDefaultDate();
+            initFinanceMonth();
+            renderOrders();
+            updateDashboard();
+        };
+
+        // 載入快速洗滌項目
+        function loadQuickItemsFromStorage() {
+            const saved = localStorage.getItem(QUICK_ITEMS_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        quickItems = parsed;
+                        return;
+                    }
+                } catch (e) {}
+            }
+            quickItems = JSON.parse(JSON.stringify(DEFAULT_QUICK_ITEMS));
+            saveQuickItemsToStorage();
+        }
+
+        function saveQuickItemsToStorage() {
+            localStorage.setItem(QUICK_ITEMS_KEY, JSON.stringify(quickItems));
+        }
+
+        // 渲染開單畫面的快速洗滌按鈕
+        function renderQuickItems() {
+            const grid = document.getElementById('quick-items-grid');
+            if (!grid) return;
+
+            if (quickItems.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center text-sm text-slate-400 py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">目前沒有快速洗滌項目，請點擊右上角「管理項目」新增或恢復預設值</div>`;
+                return;
+            }
+
+            grid.innerHTML = quickItems.map(item => {
+                const safeName = item.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                return `
+                    <button type="button" onclick="addItem('${safeName}', ${Number(item.price)})" class="p-2.5 bg-slate-50 hover:bg-brand-50 border border-slate-200 hover:border-brand-300 rounded-xl text-left transition active:scale-95">
+                        <div class="text-sm font-medium text-slate-800 truncate">${item.name}</div>
+                        <div class="text-xs text-brand-600 font-semibold">$${item.price} / ${item.unit || '件'}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // 開啟管理項目 Modal
+        function openManageItemsModal() {
+            renderManageItemsList();
+            document.getElementById('manageItemsModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeManageItemsModal() {
+            document.getElementById('manageItemsModal').classList.add('hidden');
+        }
+
+        // 渲染管理視窗內的項目列表
+        function renderManageItemsList() {
+            const list = document.getElementById('manage-items-list');
+            if (!list) return;
+
+            if (quickItems.length === 0) {
+                list.innerHTML = `<p class="text-center text-sm text-slate-400 py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200">尚無快速洗滌項目</p>`;
+                return;
+            }
+
+            list.innerHTML = quickItems.map((item, idx) => `
+                <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+                    <input type="text" value="${item.name.replace(/"/g, '&quot;')}" onchange="updateQuickItem(${idx}, 'name', this.value)" placeholder="名稱" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <input type="number" value="${item.price}" min="0" onchange="updateQuickItem(${idx}, 'price', this.value)" placeholder="單價" class="w-20 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <input type="text" value="${(item.unit || '件').replace(/"/g, '&quot;')}" onchange="updateQuickItem(${idx}, 'unit', this.value)" placeholder="單位" class="w-14 px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-sm text-center focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <button type="button" onclick="removeQuickItem(${idx})" title="移除項目" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition shrink-0">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // 新增快速洗滌項目
+        function addQuickItemDef() {
+            const nameEl = document.getElementById('newQuickName');
+            const priceEl = document.getElementById('newQuickPrice');
+            const unitEl = document.getElementById('newQuickUnit');
+            const name = nameEl.value.trim();
+            const price = Number(priceEl.value);
+            const unit = unitEl.value.trim() || '件';
+
+            if (!name || isNaN(price) || price < 0) {
+                showToast('請輸入正確的項目名稱與單價', 'error');
+                return;
+            }
+
+            quickItems.push({
+                id: 'qi-' + Date.now(),
+                name,
+                price,
+                unit
+            });
+            saveQuickItemsToStorage();
+            renderQuickItems();
+            renderManageItemsList();
+            nameEl.value = '';
+            priceEl.value = '';
+            unitEl.value = '件';
+            showToast(`已新增「${name}」`);
+        }
+
+        // 修改現有快速洗滌項目
+        function updateQuickItem(index, field, value) {
+            if (!quickItems[index]) return;
+            if (field === 'name') {
+                const trimmed = value.trim();
+                if (!trimmed) {
+                    showToast('項目名稱不可為空', 'error');
+                    renderManageItemsList();
+                    return;
+                }
+                quickItems[index].name = trimmed;
+            } else if (field === 'price') {
+                const num = Number(value);
+                if (isNaN(num) || num < 0) {
+                    showToast('請輸入有效的單價', 'error');
+                    renderManageItemsList();
+                    return;
+                }
+                quickItems[index].price = num;
+            } else if (field === 'unit') {
+                quickItems[index].unit = value.trim() || '件';
+            }
+            saveQuickItemsToStorage();
+            renderQuickItems();
+            showToast('已更新快速洗滌項目');
+        }
+
+        // 移除快速洗滌項目
+        function removeQuickItem(index) {
+            const target = quickItems[index];
+            if (!target) return;
+            quickItems.splice(index, 1);
+            saveQuickItemsToStorage();
+            renderQuickItems();
+            renderManageItemsList();
+            showToast(`已移除「${target.name}」`);
+        }
+
+        // 恢復預設快速洗滌項目
+        function confirmResetQuickItems() {
+            openModal(
+                '恢復預設項目',
+                '確定要將快速洗滌項目恢復為系統預設值嗎？目前的自訂項目將會被覆蓋（不影響歷史訂單）。',
+                () => {
+                    quickItems = JSON.parse(JSON.stringify(DEFAULT_QUICK_ITEMS));
+                    saveQuickItemsToStorage();
+                    renderQuickItems();
+                    renderManageItemsList();
+                    showToast('已恢復預設快速洗滌項目');
+                },
+                '確認恢復',
+                'bg-brand-600 hover:bg-brand-700'
+            );
+        }
+
+        // 取得今日字串 (YYYY-MM-DD)
+        function getTodayStr() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // 產生訂單編號 (#L20261217-01)
+        function generateOrderNo() {
+            const datePart = getTodayStr().replace(/-/g, '');
+            const todayOrders = orders.filter(o => o.createdAt.startsWith(getTodayStr()));
+            const seq = String(todayOrders.length + 1).padStart(2, '0');
+            return `#L${datePart}-${seq}`;
+        }
+
+        // 產生建議吊牌號
+        function generateTagNo() {
+            const num = (orders.length % 99) + 1;
+            return `A-${String(num).padStart(2, '0')}`;
+        }
+
+        function setDefaultDate() {
+            const d = new Date();
+            d.setDate(d.getDate() + 2); // 預設兩天後取衣
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            document.getElementById('pickupDate').value = `${year}-${month}-${day}`;
+        }
+
+        // 更新店名 UI
+        function updateStoreNameUI() {
+            const titleEl = document.getElementById('headerBrandTitle');
+            if (titleEl) titleEl.innerText = storeName;
+            document.title = storeName;
+            document.getElementById('headerStoreName').innerText = storeName;
+            document.getElementById('settingStoreName').value = storeName;
+            document.getElementById('quickStoreNameInput').value = storeName;
+        }
+
+        function openSettingsModal() {
+            document.getElementById('quickStoreNameInput').value = storeName;
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function saveQuickStoreName() {
+            const val = document.getElementById('quickStoreNameInput').value.trim();
+            if (val) {
+                storeName = val;
+                localStorage.setItem(STORE_NAME_KEY, storeName);
+                updateStoreNameUI();
+                showToast('已更新店名');
+            }
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function saveStoreSettings() {
+            const val = document.getElementById('settingStoreName').value.trim();
+            if (val) {
+                storeName = val;
+                localStorage.setItem(STORE_NAME_KEY, storeName);
+                updateStoreNameUI();
+                showToast('店名設定已儲存');
+            }
+        }
+
+        // 從 localStorage 載入資料
+        function loadOrdersFromStorage() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    orders = JSON.parse(saved);
+                    // 自動遷移舊資料：將「清洗中」(washing) 與「新訂單」(new) 統一轉為「待取衣」(ready)
+                    let migrated = false;
+                    orders = orders.map(o => {
+                        if (o.status === 'washing' || o.status === '清洗中' || o.status === 'new' || o.status === '新訂單') {
+                            migrated = true;
+                            return { ...o, status: 'ready' };
+                        }
+                        return o;
+                    });
+                    if (migrated) {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+                    }
+                } catch (e) {
+                    orders = [];
+                }
+            } else {
+                // 第一次開啟自動載入 3 筆範例資料
+                loadSampleData(false);
+            }
+        }
+
+        function saveOrdersToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+            updateDashboard();
+        }
+
+        // 載入範例資料
+        function loadSampleData(showMsg = true) {
+            const today = getTodayStr();
+            const datePart = today.replace(/-/g, '');
+            const tomorrowDate = new Date();
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            const tomorrow = `${tomorrowDate.getFullYear()}-${String(tomorrowDate.getMonth()+1).padStart(2,'0')}-${String(tomorrowDate.getDate()).padStart(2,'0')}`;
+
+            orders = [
+                {
+                    id: 'sample-1',
+                    orderNo: `#L${datePart}-01`,
+                    tagNo: 'A-12',
+                    customerName: '林雅婷',
+                    customerPhone: '0912-345-678',
+                    items: [
+                        { name: '襯衫/上衣', price: 60, qty: 3 },
+                        { name: '西裝外套', price: 180, qty: 1 }
+                    ],
+                    totalAmount: 360,
+                    paidAmount: 0,
+                    paymentStatus: 'unpaid',
+                    status: 'ready',
+                    note: '領口泛黃請加強處理，吊掛',
+                    pickupDate: tomorrow,
+                    createdAt: `${today}T09:30:00`
+                },
+                {
+                    id: 'sample-2',
+                    orderNo: `#L${datePart}-02`,
+                    tagNo: 'B-05',
+                    customerName: '陳建宏',
+                    customerPhone: '0933-888-168',
+                    items: [
+                        { name: '床單/被套', price: 150, qty: 2 },
+                        { name: '大衣', price: 250, qty: 1 }
+                    ],
+                    totalAmount: 550,
+                    paidAmount: 200,
+                    paymentStatus: 'deposit',
+                    status: 'ready',
+                    note: '急件，已用 LINE 通知取衣',
+                    pickupDate: today,
+                    createdAt: `${today}T10:15:00`
+                },
+                {
+                    id: 'sample-3',
+                    orderNo: `#L${datePart}-03`,
+                    tagNo: 'C-08',
+                    customerName: '張美玲',
+                    customerPhone: '0955-123-456',
+                    items: [
+                        { name: '洗鞋', price: 200, qty: 1 }
+                    ],
+                    totalAmount: 200,
+                    paidAmount: 200,
+                    paymentStatus: 'paid',
+                    status: 'completed',
+                    note: '白色球鞋',
+                    pickupDate: today,
+                    createdAt: `${today}T11:00:00`
+                }
+            ];
+            saveOrdersToStorage();
+            renderOrders();
+            if (showMsg) showToast('已載入 3 筆範例訂單');
+        }
+
+        // 切換分頁
+        function switchTab(tab) {
+            const views = ['orders', 'create', 'finance', 'stats'];
+            views.forEach(v => {
+                document.getElementById(`view-${v}`).classList.add('hidden');
+                // 桌機導覽
+                const dBtn = document.getElementById(`desktop-nav-${v}`);
+                if (dBtn) {
+                    if (v === tab) {
+                        dBtn.className = 'px-4 py-1.5 rounded-lg text-sm font-medium transition bg-white text-brand-600 shadow-sm';
+                    } else {
+                        dBtn.className = 'px-4 py-1.5 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900';
+                    }
+                }
+                // 手機導覽
+                const mBtn = document.getElementById(`mobile-nav-${v}`);
+                if (mBtn && v !== 'create') {
+                    mBtn.className = `flex flex-col items-center justify-center gap-1 ${v === tab ? 'text-brand-600' : 'text-slate-500'}`;
+                }
+            });
+
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+
+            // 儀表板在開單頁與月份收支頁隱藏以保持版面清爽
+            const dashboard = document.getElementById('dashboard-stats');
+            if (tab === 'create') {
+                dashboard.classList.add('hidden');
+                if (!document.getElementById('editOrderId').value) {
+                    resetForm();
+                }
+            } else if (tab === 'finance') {
+                dashboard.classList.add('hidden');
+                renderFinanceView();
+            } else {
+                dashboard.classList.remove('hidden');
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            lucide.createIcons();
+        }
+
+        // 更新頂部數據儀表板
+        function updateDashboard() {
+            const today = getTodayStr();
+            const todayOrders = orders.filter(o => o.createdAt.startsWith(today));
+            
+            let readyItems = 0;
+            let todayRevenue = 0;
+            let unpaidTotal = 0;
+
+            orders.forEach(o => {
+                const itemCount = o.items.reduce((sum, item) => sum + Number(item.qty), 0);
+                if (o.status === 'ready') readyItems += itemCount;
+                
+                // 今日實收金額 (計算今天建立且有收款的訂單)
+                if (o.createdAt.startsWith(today)) {
+                    todayRevenue += Number(o.paidAmount || 0);
+                }
+                
+                const remaining = Math.max(0, Number(o.totalAmount) - Number(o.paidAmount || 0));
+                if (o.status !== 'completed' || remaining > 0) {
+                    unpaidTotal += remaining;
+                }
+            });
+
+            document.getElementById('stat-today-orders').innerText = todayOrders.length;
+            document.getElementById('stat-ready-items').innerText = readyItems;
+            document.getElementById('stat-today-revenue').innerText = todayRevenue.toLocaleString();
+            document.getElementById('stat-unpaid-total').innerText = unpaidTotal.toLocaleString();
+        }
+
+        // ==================== 開單表單邏輯 ====================
+        function addItem(name, price) {
+            const existing = selectedItems.find(i => i.name === name && i.price === price);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                selectedItems.push({ name, price: Number(price), qty: 1 });
+            }
+            renderSelectedItems();
+        }
+
+        function addCustomItem() {
+            const nameInput = document.getElementById('customItemName');
+            const priceInput = document.getElementById('customItemPrice');
+            const name = nameInput.value.trim();
+            const price = Number(priceInput.value);
+
+            if (!name || isNaN(price) || price < 0) {
+                showToast('請輸入正確的項目名稱與單價', 'error');
+                return;
+            }
+
+            addItem(name, price);
+            nameInput.value = '';
+            priceInput.value = '';
+        }
+
+        function changeItemQty(index, delta) {
+            selectedItems[index].qty += delta;
+            if (selectedItems[index].qty <= 0) {
+                selectedItems.splice(index, 1);
+            }
+            renderSelectedItems();
+        }
+
+        function renderSelectedItems() {
+            const list = document.getElementById('selected-items-list');
+            const countEl = document.getElementById('selected-items-count');
+            const totalEl = document.getElementById('formTotalAmount');
+
+            if (selectedItems.length === 0) {
+                list.innerHTML = `<p class="text-center text-sm text-slate-400 py-4">請點擊上方項目加入清單</p>`;
+                countEl.innerText = '共 0 件';
+                totalEl.innerText = '0';
+                updateRemainingDisplay();
+                return;
+            }
+
+            let total = 0;
+            let count = 0;
+            list.innerHTML = selectedItems.map((item, idx) => {
+                const sub = item.price * item.qty;
+                total += sub;
+                count += item.qty;
+                return `
+                    <div class="flex items-center justify-between px-4 py-2.5 text-sm">
+                        <div class="flex-1">
+                            <div class="font-medium text-slate-800">${item.name}</div>
+                            <div class="text-xs text-slate-500">$${item.price} x ${item.qty} = <span class="font-semibold text-slate-700">$${sub}</span></div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="changeItemQty(${idx}, -1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-600 active:scale-90 transition">-</button>
+                            <span class="w-6 text-center font-bold text-slate-800">${item.qty}</span>
+                            <button type="button" onclick="changeItemQty(${idx}, 1)" class="w-8 h-8 rounded-lg bg-brand-100 hover:bg-brand-200 flex items-center justify-center font-bold text-brand-700 active:scale-90 transition">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            countEl.innerText = `共 ${count} 件`;
+            totalEl.innerText = total.toLocaleString();
+            updateRemainingDisplay();
+        }
+
+        function appendNote(text) {
+            const noteEl = document.getElementById('orderNote');
+            noteEl.value = noteEl.value ? `${noteEl.value}、${text}` : text;
+        }
+
+        function toggleDepositInput() {
+            const status = document.querySelector('input[name="paymentStatus"]:checked').value;
+            const wrapper = document.getElementById('depositInputWrapper');
+            if (status === 'deposit') {
+                wrapper.classList.remove('hidden');
+                updateRemainingDisplay();
+            } else {
+                wrapper.classList.add('hidden');
+            }
+        }
+
+        function updateRemainingDisplay() {
+            const total = selectedItems.reduce((sum, i) => sum + (i.price * i.qty), 0);
+            const deposit = Number(document.getElementById('depositAmount').value || 0);
+            document.getElementById('formRemainingAmount').innerText = Math.max(0, total - deposit).toLocaleString();
+        }
+
+        function resetForm() {
+            document.getElementById('orderForm').reset();
+            document.getElementById('editOrderId').value = '';
+            document.getElementById('form-title').innerText = '快速收衣開單';
+            document.getElementById('submitBtn').innerHTML = `<i data-lucide="check-circle" class="w-5 h-5"></i> 確認開單並儲存`;
+            document.getElementById('orderNo').value = generateOrderNo();
+            document.getElementById('tagNo').value = generateTagNo();
+            selectedItems = [];
+            renderSelectedItems();
+            setDefaultDate();
+            toggleDepositInput();
+            lucide.createIcons();
+        }
+
+        function handleOrderSubmit(e) {
+            e.preventDefault();
+            if (selectedItems.length === 0) {
+                showToast('請至少加入一項洗滌衣物', 'error');
+                return;
+            }
+
+            const editId = document.getElementById('editOrderId').value;
+            const totalAmount = selectedItems.reduce((sum, i) => sum + (i.price * i.qty), 0);
+            const paymentStatus = document.querySelector('input[name="paymentStatus"]:checked').value;
+            let paidAmount = 0;
+
+            if (paymentStatus === 'paid') {
+                paidAmount = totalAmount;
+            } else if (paymentStatus === 'deposit') {
+                paidAmount = Number(document.getElementById('depositAmount').value || 0);
+                if (paidAmount > totalAmount) paidAmount = totalAmount;
+            }
+
+            const orderData = {
+                orderNo: document.getElementById('orderNo').value,
+                tagNo: document.getElementById('tagNo').value.trim(),
+                customerName: document.getElementById('customerName').value.trim() || '散客',
+                customerPhone: document.getElementById('customerPhone').value.trim(),
+                pickupDate: document.getElementById('pickupDate').value,
+                items: JSON.parse(JSON.stringify(selectedItems)),
+                totalAmount,
+                paidAmount,
+                paymentStatus: paidAmount >= totalAmount ? 'paid' : (paidAmount > 0 ? 'deposit' : 'unpaid'),
+                note: document.getElementById('orderNote').value.trim()
+            };
+
+            if (editId) {
+                const idx = orders.findIndex(o => o.id === editId);
+                if (idx !== -1) {
+                    orders[idx] = { ...orders[idx], ...orderData };
+                    showToast('工單已更新');
+                }
+            } else {
+                const newOrder = {
+                    id: 'ord-' + Date.now(),
+                    ...orderData,
+                    status: 'ready',
+                    createdAt: new Date().toISOString()
+                };
+                orders.unshift(newOrder);
+                showToast('已成功新增收衣工單（待取衣）');
+            }
+
+            saveOrdersToStorage();
+            resetForm();
+            switchTab('orders');
+            renderOrders();
+        }
+
+        function editOrder(id) {
+            const order = orders.find(o => o.id === id);
+            if (!order) return;
+
+            document.getElementById('editOrderId').value = order.id;
+            document.getElementById('form-title').innerText = `編輯工單 (${order.orderNo})`;
+            document.getElementById('submitBtn').innerHTML = `<i data-lucide="save" class="w-5 h-5"></i> 儲存修改`;
+            
+            document.getElementById('orderNo').value = order.orderNo;
+            document.getElementById('tagNo').value = order.tagNo;
+            document.getElementById('customerName').value = order.customerName;
+            document.getElementById('customerPhone').value = order.customerPhone;
+            document.getElementById('pickupDate').value = order.pickupDate;
+            document.getElementById('orderNote').value = order.note || '';
+            
+            selectedItems = JSON.parse(JSON.stringify(order.items));
+            renderSelectedItems();
+
+            const radio = document.querySelector(`input[name="paymentStatus"][value="${order.paymentStatus}"]`);
+            if (radio) radio.checked = true;
+            document.getElementById('depositAmount').value = order.paidAmount || '';
+            toggleDepositInput();
+
+            switchTab('create');
+        }
+
+        // ==================== 訂單列表與篩選邏輯 ====================
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const isActive = btn.dataset.filter === filter;
+                if (filter === 'unpaid' && isActive) {
+                    btn.className = 'filter-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium bg-rose-600 text-white shadow-sm transition';
+                } else if (btn.dataset.filter === 'unpaid') {
+                    btn.className = 'filter-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium bg-rose-50 text-rose-600 hover:bg-rose-100 transition border border-rose-200';
+                } else if (isActive) {
+                    btn.className = 'filter-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium bg-brand-600 text-white shadow-sm transition';
+                } else {
+                    btn.className = 'filter-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+                }
+            });
+            renderOrders();
+        }
+
+        // 訂單狀態對照表（新訂單 → 待取衣 → 已取衣）
+        // 訂單狀態對照表（待取衣 → 已取衣）
+        const ORDER_STATUS_META = {
+            ready: { label: '待取衣', badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200', next: 'completed', nextLabel: '確認已取衣' },
+            completed: { label: '已取衣', badge: 'bg-slate-100 text-slate-600 border border-slate-200', next: null, nextLabel: '' }
+        };
+
+        function updateOrderStatus(id, newStatus) {
+            const order = orders.find(o => o.id === id);
+            if (!order) return;
+
+            const remaining = Math.max(0, Number(order.totalAmount || 0) - Number(order.paidAmount || 0));
+
+            // 當狀態改為「已取衣」且仍有待收尾款時，連同代收尾款一併確認
+            if (newStatus === 'completed' && remaining > 0) {
+                openModal(
+                    '確認取衣並結清尾款',
+                    `工單 ${order.orderNo}（${order.customerName || '散客'}）尚有待收尾款 $${remaining.toLocaleString()}。確定要連同收款一併確認「已取衣」並標記為已結清嗎？`,
+                    () => {
+                        order.paidAmount = Number(order.totalAmount || 0);
+                        order.paymentStatus = 'paid';
+                        order.status = 'completed';
+                        saveOrdersToStorage();
+                        renderOrders();
+                        showToast(`已確認 ${order.orderNo} 取衣並結清尾款 $${remaining.toLocaleString()}`);
+                    },
+                    `確認已收 $${remaining.toLocaleString()} 並取衣`,
+                    'bg-emerald-600 hover:bg-emerald-700'
+                );
+                // 若取消，先將畫面（含下拉選單）還原回原本狀態
+                renderOrders();
+                return;
+            }
+
+            order.status = newStatus;
+            saveOrdersToStorage();
+            renderOrders();
+            const meta = ORDER_STATUS_META[newStatus] || { label: newStatus };
+            showToast(`已將 ${order.orderNo} 狀態更新為「${meta.label}」`);
+        }
+
+        function renderOrders() {
+            const container = document.getElementById('orders-list');
+            if (!container) return;
+
+            const keyword = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+            const filtered = orders.filter(o => {
+                const rem = Math.max(0, Number(o.totalAmount) - Number(o.paidAmount || 0));
+                if (currentFilter === 'unpaid' && rem === 0) return false;
+                if (currentFilter !== 'all' && currentFilter !== 'unpaid' && o.status !== currentFilter) return false;
+
+                if (!keyword) return true;
+                return (
+                    (o.orderNo || '').toLowerCase().includes(keyword) ||
+                    (o.tagNo || '').toLowerCase().includes(keyword) ||
+                    (o.customerName || '').toLowerCase().includes(keyword) ||
+                    (o.customerPhone || '').toLowerCase().includes(keyword)
+                );
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-400">
+                        <p class="text-sm font-medium">目前沒有符合條件的工單</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(o => {
+                const meta = ORDER_STATUS_META[o.status] || ORDER_STATUS_META.ready;
+                const rem = Math.max(0, Number(o.totalAmount) - Number(o.paidAmount || 0));
+                const itemsText = (o.items || []).map(i => `${i.name} × ${i.qty}`).join('、');
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <div class="mt-1.5 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+                                    <span class="text-[24px] leading-tight font-bold text-slate-900">${o.customerName || '散客'}</span>
+                                    ${o.customerPhone ? `<span class="text-[24px] leading-tight font-bold text-slate-700">${o.customerPhone}</span>` : ''}
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-[18px] leading-snug font-bold text-slate-900">$${Number(o.totalAmount).toLocaleString()}</div>
+                                ${rem > 0
+                                    ? `<div class="text-[18px] leading-snug font-bold text-rose-600">待收 $${rem.toLocaleString()}</div>`
+                                    : `<div class="text-[18px] leading-snug font-bold text-emerald-600">已結清</div>`}
+                            </div>
+                        </div>
+
+                        <div class="text-[18px] leading-relaxed text-slate-600 bg-slate-50 rounded-xl p-2.5">
+                            <div>${itemsText}</div>
+                            ${o.note ? `<div class="mt-1 text-slate-500">備註：${o.note}</div>` : ''}
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                            <div class="flex items-center gap-2">
+                                <select onchange="updateOrderStatus('${o.id}', this.value)" class="text-[18px] font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <option value="ready" ${o.status === 'ready' ? 'selected' : ''}>待取衣</option>
+                                    <option value="completed" ${o.status === 'completed' ? 'selected' : ''}>已取衣</option>
+                                </select>
+                                ${meta.next ? `
+                                    <button type="button" onclick="updateOrderStatus('${o.id}', '${meta.next}')" class="text-[18px] font-bold px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white transition active:scale-95">
+                                        ${meta.nextLabel}
+                                    </button>
+                                ` : ''}
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="editOrder('${o.id}')" class="text-[18px] font-medium px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">編輯</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== 月份收支查詢與支出記錄邏輯 ====================
+        function getCurrentMonthStr() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            return `${year}-${month}`;
+        }
+
+        function initFinanceMonth() {
+            const monthInput = document.getElementById('financeMonthInput');
+            if (monthInput && !monthInput.value) {
+                monthInput.value = getCurrentMonthStr();
+            }
+            const expDate = document.getElementById('expenseDate');
+            if (expDate && !expDate.value) {
+                expDate.value = getTodayStr();
+            }
+        }
+
+        function loadExpensesFromStorage() {
+            const saved = localStorage.getItem(EXPENSES_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        expenses = parsed;
+                        return;
+                    }
+                } catch (e) {}
+            }
+            loadSampleExpenses();
+        }
+
+        function saveExpensesToStorage() {
+            localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+        }
+
+        function loadSampleExpenses() {
+            const today = new Date();
+            const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+            expenses = [
+                { id: 'exp-s1', date: `${ym}-02`, category: '水電瓦斯', note: '店面電費與水費', amount: 1850 },
+                { id: 'exp-s2', date: `${ym}-08`, category: '洗劑耗材', note: '洗衣精與柔軟精補充桶', amount: 960 },
+                { id: 'exp-s3', date: `${ym}-12`, category: '洗劑耗材', note: '透明防塵包裝袋與衣架', amount: 420 }
+            ];
+            saveExpensesToStorage();
+        }
+
+        function shiftFinanceMonth(delta) {
+            const input = document.getElementById('financeMonthInput');
+            const [y, m] = (input.value || getCurrentMonthStr()).split('-').map(Number);
+            const d = new Date(y, m - 1 + delta, 1);
+            input.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            renderFinanceView();
+        }
+
+        function resetFinanceMonth() {
+            document.getElementById('financeMonthInput').value = getCurrentMonthStr();
+            renderFinanceView();
+        }
+
+        function handleExpenseSubmit(e) {
+            e.preventDefault();
+            const date = document.getElementById('expenseDate').value || getTodayStr();
+            const category = document.getElementById('expenseCategory').value;
+            const note = document.getElementById('expenseNote').value.trim() || category;
+            const amount = Number(document.getElementById('expenseAmount').value);
+
+            if (!amount || isNaN(amount) || amount <= 0) {
+                showToast('請輸入正確的支出金額', 'error');
+                return;
+            }
+
+            expenses.unshift({
+                id: 'exp-' + Date.now(),
+                date,
+                category,
+                note,
+                amount
+            });
+            saveExpensesToStorage();
+
+            // 清空部分欄位
+            document.getElementById('expenseNote').value = '';
+            document.getElementById('expenseAmount').value = '';
+
+            // 若新增支出的月份與目前查詢月份不同，自動切換過去
+            const expMonth = date.slice(0, 7);
+            document.getElementById('financeMonthInput').value = expMonth;
+            renderFinanceView();
+            showToast(`已新增支出 $${amount.toLocaleString()}`);
+        }
+
+        function confirmDeleteExpense(id) {
+            const exp = expenses.find(x => x.id === id);
+            if (!exp) return;
+            openModal(
+                '確認移除支出',
+                `確定要移除「${exp.date} ${exp.category} - ${exp.note} ($${exp.amount})」嗎？`,
+                () => {
+                    expenses = expenses.filter(x => x.id !== id);
+                    saveExpensesToStorage();
+                    renderFinanceView();
+                    showToast('已移除支出記錄');
+                },
+                '確認移除',
+                'bg-rose-600 hover:bg-rose-700'
+            );
+        }
+
+        function renderFinanceView() {
+            const monthStr = document.getElementById('financeMonthInput').value || getCurrentMonthStr();
+
+            // 篩選該月訂單與支出
+            const monthOrders = orders.filter(o => (o.createdAt || '').startsWith(monthStr));
+            const monthExpenses = expenses.filter(x => (x.date || '').startsWith(monthStr));
+
+            // 計算收入、待收、支出、淨利
+            let totalIncome = 0;
+            let expectedIncome = 0;
+            let unpaidCount = 0;
+            let unpaidAmount = 0;
+
+            monthOrders.forEach(o => {
+                const total = Number(o.totalAmount || 0);
+                const paid = Number(o.paidAmount || 0);
+                expectedIncome += total;
+                totalIncome += paid;
+                const rem = Math.max(0, total - paid);
+                if (rem > 0) {
+                    unpaidCount += 1;
+                    unpaidAmount += rem;
+                }
+            });
+
+            const totalExpense = monthExpenses.reduce((sum, x) => sum + Number(x.amount || 0), 0);
+            const netProfit = totalIncome - totalExpense;
+
+            // 更新總覽卡片
+            document.getElementById('fin-total-income').innerText = totalIncome.toLocaleString();
+            document.getElementById('fin-expected-income').innerText = expectedIncome.toLocaleString();
+            document.getElementById('fin-total-expense').innerText = totalExpense.toLocaleString();
+            document.getElementById('fin-expense-count').innerText = monthExpenses.length;
+            document.getElementById('fin-net-profit').innerText = netProfit.toLocaleString();
+            document.getElementById('fin-order-count').innerText = monthOrders.length;
+            document.getElementById('fin-unpaid-count').innerText = unpaidCount;
+            document.getElementById('fin-unpaid-amount').innerText = unpaidAmount.toLocaleString();
+
+            const netWrap = document.getElementById('fin-net-profit-wrap');
+            if (netProfit >= 0) {
+                netWrap.className = 'text-2xl font-bold text-brand-600';
+            } else {
+                netWrap.className = 'text-2xl font-bold text-rose-600';
+            }
+
+            // 渲染支出分類小計條狀圖
+            const catBox = document.getElementById('fin-category-breakdown');
+            const catTotals = {};
+            EXPENSE_CATEGORIES.forEach(c => catTotals[c] = 0);
+            monthExpenses.forEach(x => {
+                catTotals[x.category] = (catTotals[x.category] || 0) + Number(x.amount || 0);
+            });
+            const activeCats = Object.entries(catTotals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+
+            if (activeCats.length === 0) {
+                catBox.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">該月份尚無支出記錄</p>`;
+            } else {
+                const colors = ['bg-rose-500', 'bg-amber-500', 'bg-brand-500', 'bg-emerald-500', 'bg-violet-500', 'bg-slate-500'];
+                catBox.innerHTML = activeCats.map(([cat, amt], idx) => {
+                    const pct = totalExpense > 0 ? Math.round((amt / totalExpense) * 100) : 0;
+                    const barColor = colors[idx % colors.length];
+                    return `
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between text-xs sm:text-sm">
+                                <span class="font-medium text-slate-700">${cat}</span>
+                                <span class="font-bold text-slate-900">$${amt.toLocaleString()} <span class="text-xs font-normal text-slate-400">(${pct}%)</span></span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 渲染支出明細列表
+            document.getElementById('fin-expense-list-badge').innerText = `共 ${monthExpenses.length} 筆`;
+            const expTbody = document.getElementById('fin-expense-tbody');
+            if (monthExpenses.length === 0) {
+                expTbody.innerHTML = `<tr><td colspan="5" class="text-center text-slate-400 py-8 text-sm">該月份沒有支出記錄</td></tr>`;
+            } else {
+                const sortedExp = [...monthExpenses].sort((a, b) => b.date.localeCompare(a.date));
+                expTbody.innerHTML = sortedExp.map(x => `
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">${x.date}</td>
+                        <td class="px-4 py-3 whitespace-nowrap"><span class="bg-rose-50 text-rose-700 border border-rose-100 text-xs font-medium px-2 py-0.5 rounded-md">${x.category}</span></td>
+                        <td class="px-4 py-3 text-slate-800">${x.note}</td>
+                        <td class="px-4 py-3 text-right font-bold text-rose-600 whitespace-nowrap">$${Number(x.amount).toLocaleString()}</td>
+                        <td class="px-4 py-3 text-center">
+                            <button type="button" onclick="confirmDeleteExpense('${x.id}')" title="移除支出" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            // 渲染收入明細（該月訂單）
+            document.getElementById('fin-income-list-badge').innerText = `共 ${monthOrders.length} 筆`;
+            const incTbody = document.getElementById('fin-income-tbody');
+            const statusMap = { ready: '待取衣', completed: '已取衣' };
+            if (monthOrders.length === 0) {
+                incTbody.innerHTML = `<tr><td colspan="6" class="text-center text-slate-400 py-8 text-sm">該月份沒有洗衣訂單</td></tr>`;
+            } else {
+                incTbody.innerHTML = monthOrders.map(o => {
+                    const rem = Math.max(0, Number(o.totalAmount) - Number(o.paidAmount || 0));
+                    const payBadge = rem === 0
+                        ? `<span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">已結清</span>`
+                        : (o.paidAmount > 0
+                            ? `<span class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">訂金 $${o.paidAmount}</span>`
+                            : `<span class="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">未付款</span>`);
+                    return `
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="px-4 py-3 font-mono text-xs font-bold text-slate-600 whitespace-nowrap">${o.orderNo}</td>
+                            <td class="px-4 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">${(o.createdAt || '').split('T')[0]}</td>
+                            <td class="px-4 py-3 text-slate-800 whitespace-nowrap">${o.customerName}</td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <div class="text-xs text-slate-400">應收 $${Number(o.totalAmount).toLocaleString()}</div>
+                                <div class="font-bold text-emerald-600">實收 $${Number(o.paidAmount || 0).toLocaleString()}</div>
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap">${payBadge}</td>
+                            <td class="px-4 py-3 whitespace-nowrap text-xs font-medium text-slate-600">${statusMap[o.status] || o.status}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function exportMonthlyFinanceCSV() {
+            const monthStr = document.getElementById('financeMonthInput').value || getCurrentMonthStr();
+            const monthOrders = orders.filter(o => (o.createdAt || '').startsWith(monthStr));
+            const monthExpenses = expenses.filter(x => (x.date || '').startsWith(monthStr));
+
+            const totalIncome = monthOrders.reduce((s, o) => s + Number(o.paidAmount || 0), 0);
+            const expectedIncome = monthOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+            const totalExpense = monthExpenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+            const netProfit = totalIncome - totalExpense;
+            const statusMap = { ready: '待取衣', completed: '已取衣' };
+
+            const esc = field => `"${String(field).replace(/"/g, '""')}"`;
+            const lines = [];
+            lines.push([`Zirel 洗衣店 ${monthStr} 月份收支報表`].map(esc).join(','));
+            lines.push(['實收總收入', '應收總額', '總支出', '淨利（結餘）', '訂單數', '支出筆數'].map(esc).join(','));
+            lines.push([totalIncome, expectedIncome, totalExpense, netProfit, monthOrders.length, monthExpenses.length].map(esc).join(','));
+            lines.push('');
+
+            lines.push(['【收入明細（洗衣訂單）】'].map(esc).join(','));
+            lines.push(['單號', '建立日期', '顧客', '應收金額', '實收金額', '待收尾款', '衣物狀態'].map(esc).join(','));
+            monthOrders.forEach(o => {
+                const rem = Math.max(0, Number(o.totalAmount) - Number(o.paidAmount || 0));
+                lines.push([o.orderNo, (o.createdAt || '').split('T')[0], o.customerName, o.totalAmount, o.paidAmount || 0, rem, statusMap[o.status] || o.status].map(esc).join(','));
+            });
+            lines.push('');
+
+            lines.push(['【支出明細】'].map(esc).join(','));
+            lines.push(['日期', '分類', '項目說明', '金額'].map(esc).join(','));
+            monthExpenses.forEach(x => {
+                lines.push([x.date, x.category, x.note, x.amount].map(esc).join(','));
+            });
+
+            const csvContent = '\uFEFF' + lines.join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `Zirel收支報表_${monthStr}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast(`已匯出 ${monthStr} 收支報表 CSV`);
+        }
+
+        // ==================== 總帳 CSV 匯出與資料清空 ====================
+        function exportToCSV() {
+            const statusMap = { ready: '待取衣', completed: '已取衣' };
+            const esc = field => `"${String(field ?? '').replace(/"/g, '""')}"`;
+            const lines = [
+                ['工單編號', '吊牌編號', '顧客姓名', '聯絡電話', '預定取衣日', '洗滌項目', '應收金額', '已收金額', '待收尾款', '衣物狀態', '備註', '建立時間'].map(esc).join(',')
+            ];
+
+            orders.forEach(o => {
+                const rem = Math.max(0, Number(o.totalAmount || 0) - Number(o.paidAmount || 0));
+                const itemsStr = (o.items || []).map(i => `${i.name} x${i.qty}`).join('；');
+                lines.push([
+                    o.orderNo,
+                    o.tagNo || '',
+                    o.customerName || '散客',
+                    o.customerPhone || '',
+                    o.pickupDate || '',
+                    itemsStr,
+                    Number(o.totalAmount || 0),
+                    Number(o.paidAmount || 0),
+                    rem,
+                    statusMap[o.status] || o.status,
+                    o.note || '',
+                    o.createdAt || ''
+                ].map(esc).join(','));
+            });
+
+            const csvContent = '\uFEFF' + lines.join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `Zirel洗衣工單報表_${getTodayStr()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('已匯出完整工單 CSV 報表');
+        }
+
+        function confirmClearData() {
+            openModal(
+                '確認清空所有資料',
+                '確定要清除所有洗衣工單與支出記錄嗎？此操作無法復原。',
+                () => {
+                    orders = [];
+                    expenses = [];
+                    saveOrdersToStorage();
+                    saveExpensesToStorage();
+                    renderOrders();
+                    renderFinanceView();
+                    showToast('已清空所有工單與支出資料');
+                },
+                '確認清空',
+                'bg-rose-600 hover:bg-rose-700'
+            );
+        }
+
+        // ==================== Modal 與 Toast 工具 ====================
+        let modalCallback = null;
+        function openModal(title, message, onConfirm, confirmText = '確定', btnClass = 'bg-brand-600 hover:bg-brand-700') {
+            document.getElementById('modalTitle').innerText = title;
+            document.getElementById('modalMessage').innerText = message;
+            const confirmBtn = document.getElementById('modalConfirmBtn');
+            confirmBtn.innerText = confirmText;
+            confirmBtn.className = `px-4 py-2 rounded-xl text-sm font-bold text-white transition ${btnClass}`;
+            modalCallback = onConfirm;
+            confirmBtn.onclick = () => {
+                if (modalCallback) modalCallback();
+                closeModal();
+            };
+            document.getElementById('customModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('customModal').classList.add('hidden');
+            modalCallback = null;
+        }
+
+        let toastTimeout;
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const text = document.getElementById('toastText');
+            if (!toast || !text) return;
+            text.innerText = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
